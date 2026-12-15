@@ -1,6 +1,7 @@
 # coding: utf-8
 
 from __future__ import absolute_import
+import base64
 from datetime import datetime, timedelta
 import json
 
@@ -21,8 +22,13 @@ class UnsupportedAlgorithmError(Exception):
     self.algorithm = algorithm
 
 
+MINIMUM_RSA_MODULUS_BITS = 2048
+MAXIMUM_RSA_MODULUS_BITS = 8192
+
 KEY_OF_SUPPORTED_ALGORITHM = {
   'EdDSA': { 'kty': 'OKP', 'crv': 'Ed25519' },
+  'RS256': { 'kty': 'RSA', 'crv': None },
+  'RS512': { 'kty': 'RSA', 'crv': None },
   'ES384': { 'kty': 'EC', 'crv': 'P-384' },
   'ES512': { 'kty': 'EC', 'crv': 'P-521' }
 }
@@ -42,6 +48,14 @@ def resolve_algorithm(jwk):
   if jwk.get('kty') == 'EC' and jwk.get('crv') == 'P-521':
     return 'ES512'
   return None
+
+
+def rsa_modulus_bits(jwk):
+  modulus = jwk.get('n') if isinstance(jwk.get('n'), str) else ''
+  try:
+    return int.from_bytes(base64.urlsafe_b64decode(modulus + '=' * (-len(modulus) % 4)), 'big').bit_length()
+  except ValueError:
+    return 0
 
 
 def is_supported(algorithm, jwk):
@@ -106,6 +120,11 @@ class TokenVerifier(object):
     algorithm = resolve_algorithm(jwk)
     if not is_supported(algorithm, jwk):
       raise UnsupportedAlgorithmError(algorithm, jwk.get('kty'))
+
+    if jwk.get('kty') == 'RSA':
+      modulusBits = rsa_modulus_bits(jwk)
+      if modulusBits < MINIMUM_RSA_MODULUS_BITS or modulusBits > MAXIMUM_RSA_MODULUS_BITS:
+        raise Exception("Unauthorized", f"RSA key size {modulusBits} bits is outside {MINIMUM_RSA_MODULUS_BITS} to {MAXIMUM_RSA_MODULUS_BITS}")
 
     try:
       return jwt.decode(authenticationToken, jwt.api_jwk.PyJWK.from_dict(jwk, algorithm).key, algorithms=[algorithm], options = { 'verify_aud': False })

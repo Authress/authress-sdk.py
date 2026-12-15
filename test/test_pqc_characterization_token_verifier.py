@@ -57,13 +57,13 @@ def assert_rejected_with(fixtureToken, expectedArgs):
 
 ACCOUNT_TOKEN_OUTCOMES = [
   pytest.param('validEdDSA', ACCEPTED, id='validEdDSA-accepted'),
-  pytest.param('validRS512With2048BitKey', unsupported('RS512', 'RSA'), id='[will change in phase 2] validRS512With2048BitKey-unsupported'),
-  pytest.param('validRS512With4096BitKey', unsupported('RS512', 'RSA'), id='[will change in phase 2] validRS512With4096BitKey-unsupported'),
-  pytest.param('validRS256With2048BitKey', unsupported('RS256', 'RSA'), id='[will change in phase 2] validRS256With2048BitKey-unsupported'),
+  pytest.param('validRS512With2048BitKey', ACCEPTED, id='validRS512With2048BitKey-accepted'),
+  pytest.param('validRS512With4096BitKey', ACCEPTED, id='validRS512With4096BitKey-accepted'),
+  pytest.param('validRS256With2048BitKey', ACCEPTED, id='validRS256With2048BitKey-accepted'),
   pytest.param('validES256', unsupported('ES256', 'EC'), id='validES256-unsupported'),
   pytest.param('validMlDsa44', unsupported('ML-DSA-44', 'AKP'), id='[will change in phase 4] validMlDsa44-unsupported'),
   pytest.param('validEdDSAWhenJwkHasNoAlg', ACCEPTED, id='validEdDSAWhenJwkHasNoAlg-accepted'),
-  pytest.param('validRS512WhenJwkHasNoAlg', unsupported('RS512', 'RSA'), id='[will change in phase 2] validRS512WhenJwkHasNoAlg-unsupported-with-the-rsa-default'),
+  pytest.param('validRS512WhenJwkHasNoAlg', ACCEPTED, id='validRS512WhenJwkHasNoAlg-accepted-with-the-rsa-default'),
   pytest.param('validEdDSAWithAkpKeyInJwks', ACCEPTED, id='validEdDSAWithAkpKeyInJwks-accepted-because-only-the-matching-kid-is-parsed'),
   pytest.param('validEdDSAWithUnknownKeyTypeInJwks', ACCEPTED, id='validEdDSAWithUnknownKeyTypeInJwks-accepted-because-only-the-matching-kid-is-parsed'),
   pytest.param('validEdDSAWithNonStringJwkMembers', ACCEPTED, id='validEdDSAWithNonStringJwkMembers-accepted'),
@@ -73,7 +73,7 @@ ACCOUNT_TOKEN_OUTCOMES = [
   pytest.param('expired', TOKEN_INVALID, id='expired-rejected'),
   pytest.param('wrongIssuer', ISSUER_MISMATCH, id='wrongIssuer-rejected-before-fetching-keys'),
   pytest.param('headerAlgDiffersFromJwkAlg', TOKEN_INVALID, id='headerAlgDiffersFromJwkAlg-rejected-because-pyjwt-only-allows-the-jwk-algorithm'),
-  pytest.param('headerAlgRS256ForRS512Key', unsupported('RS512', 'RSA'), id='[will change in phase 2] headerAlgRS256ForRS512Key-unsupported'),
+  pytest.param('headerAlgRS256ForRS512Key', TOKEN_INVALID, id='headerAlgRS256ForRS512Key-rejected-because-pyjwt-only-allows-the-jwk-algorithm'),
   pytest.param('algNoneUnsigned', TOKEN_INVALID, id='algNoneUnsigned-rejected'),
   pytest.param('validES384', ACCEPTED, id='validES384-accepted'),
   pytest.param('validES512', ACCEPTED, id='validES512-accepted'),
@@ -81,11 +81,11 @@ ACCOUNT_TOKEN_OUTCOMES = [
   pytest.param('validES512WhenJwkHasNoAlg', ACCEPTED, id='validES512WhenJwkHasNoAlg-accepted-with-the-p521-default'),
   pytest.param('validMlDsa65', unsupported('ML-DSA-65', 'AKP'), id='[will change in phase 4] validMlDsa65-unsupported'),
   pytest.param('validMlDsa87', unsupported('ML-DSA-87', 'AKP'), id='[will change in phase 4] validMlDsa87-unsupported'),
-  pytest.param('validRS512With1024BitKey', unsupported('RS512', 'RSA'), id='validRS512With1024BitKey-unsupported'),
-  pytest.param('validRS512With3072BitKey', unsupported('RS512', 'RSA'), id='[will change in phase 2] validRS512With3072BitKey-unsupported'),
-  pytest.param('validRS512With8192BitKey', unsupported('RS512', 'RSA'), id='[will change in phase 2] validRS512With8192BitKey-unsupported'),
-  pytest.param('validRS512With8200BitKey', unsupported('RS512', 'RSA'), id='validRS512With8200BitKey-unsupported'),
-  pytest.param('validRS256With3072BitKey', unsupported('RS256', 'RSA'), id='[will change in phase 2] validRS256With3072BitKey-unsupported'),
+  pytest.param('validRS512With1024BitKey', ("Unauthorized", "RSA key size 1024 bits is outside 2048 to 8192"), id='validRS512With1024BitKey-rejected-below-the-floor'),
+  pytest.param('validRS512With3072BitKey', ACCEPTED, id='validRS512With3072BitKey-accepted'),
+  pytest.param('validRS512With8192BitKey', ACCEPTED, id='validRS512With8192BitKey-accepted-at-the-ceiling'),
+  pytest.param('validRS512With8200BitKey', ("Unauthorized", "RSA key size 8200 bits is outside 2048 to 8192"), id='validRS512With8200BitKey-rejected-above-the-ceiling'),
+  pytest.param('validRS256With3072BitKey', ACCEPTED, id='validRS256With3072BitKey-accepted'),
 ]
 
 
