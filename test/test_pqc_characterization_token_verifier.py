@@ -75,10 +75,10 @@ ACCOUNT_TOKEN_OUTCOMES = [
   pytest.param('headerAlgDiffersFromJwkAlg', TOKEN_INVALID, id='headerAlgDiffersFromJwkAlg-rejected-because-pyjwt-only-allows-the-jwk-algorithm'),
   pytest.param('headerAlgRS256ForRS512Key', unsupported('RS512', 'RSA'), id='[will change in phase 2] headerAlgRS256ForRS512Key-unsupported'),
   pytest.param('algNoneUnsigned', TOKEN_INVALID, id='algNoneUnsigned-rejected'),
-  pytest.param('validES384', unsupported('ES384', 'EC'), id='[will change in phase 1] validES384-unsupported'),
-  pytest.param('validES512', unsupported('ES512', 'EC'), id='[will change in phase 1] validES512-unsupported'),
-  pytest.param('validES384WhenJwkHasNoAlg', unsupported(None, 'EC'), id='[will change in phase 1] validES384WhenJwkHasNoAlg-unsupported'),
-  pytest.param('validES512WhenJwkHasNoAlg', unsupported(None, 'EC'), id='[will change in phase 1] validES512WhenJwkHasNoAlg-unsupported'),
+  pytest.param('validES384', ACCEPTED, id='validES384-accepted'),
+  pytest.param('validES512', ACCEPTED, id='validES512-accepted'),
+  pytest.param('validES384WhenJwkHasNoAlg', ACCEPTED, id='validES384WhenJwkHasNoAlg-accepted-with-the-p384-default'),
+  pytest.param('validES512WhenJwkHasNoAlg', ACCEPTED, id='validES512WhenJwkHasNoAlg-accepted-with-the-p521-default'),
   pytest.param('validMlDsa65', unsupported('ML-DSA-65', 'AKP'), id='[will change in phase 4] validMlDsa65-unsupported'),
   pytest.param('validMlDsa87', unsupported('ML-DSA-87', 'AKP'), id='[will change in phase 4] validMlDsa87-unsupported'),
   pytest.param('validRS512With1024BitKey', unsupported('RS512', 'RSA'), id='validRS512With1024BitKey-unsupported'),
@@ -202,3 +202,17 @@ def test_jwks_body_that_is_not_json_is_rejected_as_unauthorized():
   with pytest.raises(Exception) as raised:
     verify_with_jwks_body(fixtures['tokens']['validEdDSA']['token'], b'<html>')
   assert raised.value.args == ("Unauthorized", "The JWKS could not be read")
+
+
+def test_ec_key_whose_declared_alg_does_not_match_its_curve_is_unsupported():
+  es384Key = next(key for key in fixtures['jwks']['jwksEcWithAlg']['keys'] if key['kid'] == 'es384-1')
+  with pytest.raises(UnsupportedAlgorithmError) as raised:
+    verify_with_jwks_body(fixtures['tokens']['validES384']['token'], {'keys': [{**es384Key, 'alg': 'ES512'}]})
+  assert raised.value.args == unsupported('ES512', 'EC')
+
+
+def test_p256_key_without_an_alg_is_unsupported_because_p256_has_no_default():
+  es256Key = {key: value for key, value in next(k for k in fixtures['jwks']['jwksAllWithAlg']['keys'] if k['kid'] == 'es256-1').items() if key != 'alg'}
+  with pytest.raises(UnsupportedAlgorithmError) as raised:
+    verify_with_jwks_body(fixtures['tokens']['validES256']['token'], {'keys': [es256Key]})
+  assert raised.value.algorithm is None

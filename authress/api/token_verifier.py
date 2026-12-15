@@ -21,7 +21,11 @@ class UnsupportedAlgorithmError(Exception):
     self.algorithm = algorithm
 
 
-KEY_TYPE_OF_SUPPORTED_ALGORITHM = { 'EdDSA': 'OKP' }
+KEY_OF_SUPPORTED_ALGORITHM = {
+  'EdDSA': { 'kty': 'OKP', 'crv': 'Ed25519' },
+  'ES384': { 'kty': 'EC', 'crv': 'P-384' },
+  'ES512': { 'kty': 'EC', 'crv': 'P-521' }
+}
 
 
 def resolve_algorithm(jwk):
@@ -32,7 +36,17 @@ def resolve_algorithm(jwk):
     return 'EdDSA'
   if jwk.get('kty') == 'RSA':
     return 'RS512'
+  # P-256 has no default, ES256 is not verified.
+  if jwk.get('kty') == 'EC' and jwk.get('crv') == 'P-384':
+    return 'ES384'
+  if jwk.get('kty') == 'EC' and jwk.get('crv') == 'P-521':
+    return 'ES512'
   return None
+
+
+def is_supported(algorithm, jwk):
+  expected = KEY_OF_SUPPORTED_ALGORITHM.get(algorithm)
+  return expected is not None and expected['kty'] == jwk.get('kty') and expected['crv'] == jwk.get('crv')
 
 
 class TokenVerifier(object):
@@ -90,7 +104,7 @@ class TokenVerifier(object):
     jwk = self.get_public_key(jwkKeyListUrl, kid)
 
     algorithm = resolve_algorithm(jwk)
-    if KEY_TYPE_OF_SUPPORTED_ALGORITHM.get(algorithm) is None or KEY_TYPE_OF_SUPPORTED_ALGORITHM.get(algorithm) != jwk.get('kty'):
+    if not is_supported(algorithm, jwk):
       raise UnsupportedAlgorithmError(algorithm, jwk.get('kty'))
 
     try:
