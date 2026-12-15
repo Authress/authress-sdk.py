@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from authress.api.token_verifier import TokenVerifier
+from authress.api.token_verifier import TokenVerifier, UnsupportedAlgorithmError
 
 with open(os.path.join(os.path.dirname(__file__), 'fixtures', 'pqc-fixtures.json')) as fixtureFile:
   fixtures = json.load(fixtureFile)
@@ -16,6 +16,10 @@ KEY_NOT_FOUND = ("Unauthorized", "The Service Client Access Key is not valid yet
 SERVICE_ID_MISMATCH = ("Unauthorized", "Service ID does not match token sub claim")
 
 ACCEPTED = "accepted"
+
+
+def unsupported(algorithm, keyType):
+  return ("Unauthorized", f"Unsupported algorithm '{algorithm or '(none)'}' for key type '{keyType}'")
 
 
 class StubHttpClient(object):
@@ -48,17 +52,18 @@ def assert_rejected_with(fixtureToken, expectedArgs):
   with pytest.raises(Exception) as raised:
     verifier.verify_token(fixtures['customDomain'], fixtureToken['token'])
   assert raised.value.args == expectedArgs
+  assert isinstance(raised.value, UnsupportedAlgorithmError) == expectedArgs[1].startswith('Unsupported algorithm')
 
 
 ACCOUNT_TOKEN_OUTCOMES = [
   pytest.param('validEdDSA', ACCEPTED, id='validEdDSA-accepted'),
-  pytest.param('validRS512With2048BitKey', TOKEN_INVALID, id='[will change in phase 1] validRS512With2048BitKey-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validRS512With4096BitKey', TOKEN_INVALID, id='[will change in phase 1] validRS512With4096BitKey-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validRS256With2048BitKey', TOKEN_INVALID, id='[will change in phase 1] validRS256With2048BitKey-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validES256', TOKEN_INVALID, id='validES256-rejected'),
-  pytest.param('validMlDsa44', TOKEN_INVALID, id='[will change in phase 1] validMlDsa44-rejected-with-generic-invalid-token-instead-of-unsupported-algorithm'),
+  pytest.param('validRS512With2048BitKey', unsupported('RS512', 'RSA'), id='[will change in phase 2] validRS512With2048BitKey-unsupported'),
+  pytest.param('validRS512With4096BitKey', unsupported('RS512', 'RSA'), id='[will change in phase 2] validRS512With4096BitKey-unsupported'),
+  pytest.param('validRS256With2048BitKey', unsupported('RS256', 'RSA'), id='[will change in phase 2] validRS256With2048BitKey-unsupported'),
+  pytest.param('validES256', unsupported('ES256', 'EC'), id='validES256-unsupported'),
+  pytest.param('validMlDsa44', unsupported('ML-DSA-44', 'AKP'), id='[will change in phase 4] validMlDsa44-unsupported'),
   pytest.param('validEdDSAWhenJwkHasNoAlg', ACCEPTED, id='validEdDSAWhenJwkHasNoAlg-accepted'),
-  pytest.param('validRS512WhenJwkHasNoAlg', TOKEN_INVALID, id='[will change in phase 1] validRS512WhenJwkHasNoAlg-rejected-because-only-EdDSA-is-allowed'),
+  pytest.param('validRS512WhenJwkHasNoAlg', unsupported('RS512', 'RSA'), id='[will change in phase 2] validRS512WhenJwkHasNoAlg-unsupported-with-the-rsa-default'),
   pytest.param('validEdDSAWithAkpKeyInJwks', ACCEPTED, id='validEdDSAWithAkpKeyInJwks-accepted-because-only-the-matching-kid-is-parsed'),
   pytest.param('validEdDSAWithUnknownKeyTypeInJwks', ACCEPTED, id='validEdDSAWithUnknownKeyTypeInJwks-accepted-because-only-the-matching-kid-is-parsed'),
   pytest.param('validEdDSAWithNonStringJwkMembers', ACCEPTED, id='validEdDSAWithNonStringJwkMembers-accepted'),
@@ -67,20 +72,20 @@ ACCOUNT_TOKEN_OUTCOMES = [
   pytest.param('unknownKid', KEY_NOT_FOUND, id='unknownKid-rejected-with-key-not-found'),
   pytest.param('expired', TOKEN_INVALID, id='expired-rejected'),
   pytest.param('wrongIssuer', ISSUER_MISMATCH, id='wrongIssuer-rejected-before-fetching-keys'),
-  pytest.param('headerAlgDiffersFromJwkAlg', TOKEN_INVALID, id='[will change in phase 1] headerAlgDiffersFromJwkAlg-rejected-only-because-RS512-is-not-in-the-fixed-allow-list'),
-  pytest.param('headerAlgRS256ForRS512Key', TOKEN_INVALID, id='[will change in phase 1] headerAlgRS256ForRS512Key-rejected-only-because-RS256-is-not-in-the-fixed-allow-list'),
+  pytest.param('headerAlgDiffersFromJwkAlg', TOKEN_INVALID, id='headerAlgDiffersFromJwkAlg-rejected-because-pyjwt-only-allows-the-jwk-algorithm'),
+  pytest.param('headerAlgRS256ForRS512Key', unsupported('RS512', 'RSA'), id='[will change in phase 2] headerAlgRS256ForRS512Key-unsupported'),
   pytest.param('algNoneUnsigned', TOKEN_INVALID, id='algNoneUnsigned-rejected'),
-  pytest.param('validES384', TOKEN_INVALID, id='[will change in phase 1] validES384-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validES512', TOKEN_INVALID, id='[will change in phase 1] validES512-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validES384WhenJwkHasNoAlg', TOKEN_INVALID, id='[will change in phase 1] validES384WhenJwkHasNoAlg-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validES512WhenJwkHasNoAlg', TOKEN_INVALID, id='[will change in phase 1] validES512WhenJwkHasNoAlg-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validMlDsa65', TOKEN_INVALID, id='[will change in phase 1] validMlDsa65-rejected-with-generic-invalid-token-instead-of-unsupported-algorithm'),
-  pytest.param('validMlDsa87', TOKEN_INVALID, id='[will change in phase 1] validMlDsa87-rejected-with-generic-invalid-token-instead-of-unsupported-algorithm'),
-  pytest.param('validRS512With1024BitKey', TOKEN_INVALID, id='validRS512With1024BitKey-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validRS512With3072BitKey', TOKEN_INVALID, id='[will change in phase 1] validRS512With3072BitKey-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validRS512With8192BitKey', TOKEN_INVALID, id='[will change in phase 1] validRS512With8192BitKey-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validRS512With8200BitKey', TOKEN_INVALID, id='validRS512With8200BitKey-rejected-because-only-EdDSA-is-allowed'),
-  pytest.param('validRS256With3072BitKey', TOKEN_INVALID, id='[will change in phase 1] validRS256With3072BitKey-rejected-because-only-EdDSA-is-allowed'),
+  pytest.param('validES384', unsupported('ES384', 'EC'), id='[will change in phase 1] validES384-unsupported'),
+  pytest.param('validES512', unsupported('ES512', 'EC'), id='[will change in phase 1] validES512-unsupported'),
+  pytest.param('validES384WhenJwkHasNoAlg', unsupported(None, 'EC'), id='[will change in phase 1] validES384WhenJwkHasNoAlg-unsupported'),
+  pytest.param('validES512WhenJwkHasNoAlg', unsupported(None, 'EC'), id='[will change in phase 1] validES512WhenJwkHasNoAlg-unsupported'),
+  pytest.param('validMlDsa65', unsupported('ML-DSA-65', 'AKP'), id='[will change in phase 4] validMlDsa65-unsupported'),
+  pytest.param('validMlDsa87', unsupported('ML-DSA-87', 'AKP'), id='[will change in phase 4] validMlDsa87-unsupported'),
+  pytest.param('validRS512With1024BitKey', unsupported('RS512', 'RSA'), id='validRS512With1024BitKey-unsupported'),
+  pytest.param('validRS512With3072BitKey', unsupported('RS512', 'RSA'), id='[will change in phase 2] validRS512With3072BitKey-unsupported'),
+  pytest.param('validRS512With8192BitKey', unsupported('RS512', 'RSA'), id='[will change in phase 2] validRS512With8192BitKey-unsupported'),
+  pytest.param('validRS512With8200BitKey', unsupported('RS512', 'RSA'), id='validRS512With8200BitKey-unsupported'),
+  pytest.param('validRS256With3072BitKey', unsupported('RS256', 'RSA'), id='[will change in phase 2] validRS256With3072BitKey-unsupported'),
 ]
 
 
@@ -157,3 +162,43 @@ def test_custom_domain_with_scheme_and_trailing_slash_verifies_the_same_account_
   verifier = TokenVerifier(http_client=StubHttpClient({fixtures['jwksUrls']['account']: jwks}))
   claims = verifier.verify_token(f"https://{fixtures['customDomain']}/", fixtureToken['token'])
   assert 'sub' in claims
+
+
+def verify_with_jwks_body(token, jwksBody):
+  class RawStubHttpClient(object):
+    def request_with_retries(self, method, url, headers=None, **kwargs):
+      return SimpleNamespace(data=jwksBody if isinstance(jwksBody, bytes) else json.dumps(jwksBody).encode('utf-8'))
+  return TokenVerifier(http_client=RawStubHttpClient()).verify_token(fixtures['customDomain'], token)
+
+
+EDDSA_JWK = next(key for key in fixtures['jwks']['jwksAllWithAlg']['keys'] if key['kid'] == 'ed-1')
+
+
+def test_jwks_entries_that_are_not_objects_or_have_a_non_string_kid_are_ignored():
+  claims = verify_with_jwks_body(fixtures['tokens']['validEdDSA']['token'], {'keys': [None, 'not-a-key', {'kid': ['ed-1'], 'kty': 'OKP'}, EDDSA_JWK]})
+  assert claims['sub'] == 'user_fixture'
+
+
+def test_matching_key_whose_declared_alg_does_not_fit_its_key_type_is_unsupported():
+  with pytest.raises(UnsupportedAlgorithmError) as raised:
+    verify_with_jwks_body(fixtures['tokens']['validEdDSA']['token'], {'keys': [{**EDDSA_JWK, 'alg': 'RS512'}]})
+  assert raised.value.args == unsupported('RS512', 'OKP')
+  assert raised.value.algorithm == 'RS512'
+
+
+def test_matching_key_with_an_unknown_key_type_and_no_alg_is_unsupported():
+  with pytest.raises(UnsupportedAlgorithmError) as raised:
+    verify_with_jwks_body(fixtures['tokens']['validEdDSA']['token'], {'keys': [{'kid': 'ed-1', 'kty': 'XYZ'}]})
+  assert raised.value.algorithm is None
+
+
+def test_jwks_response_without_a_keys_array_is_the_key_not_being_found():
+  with pytest.raises(Exception) as raised:
+    verify_with_jwks_body(fixtures['tokens']['validEdDSA']['token'], {'keys': 'nope'})
+  assert raised.value.args == KEY_NOT_FOUND
+
+
+def test_jwks_body_that_is_not_json_is_rejected_as_unauthorized():
+  with pytest.raises(Exception) as raised:
+    verify_with_jwks_body(fixtures['tokens']['validEdDSA']['token'], b'<html>')
+  assert raised.value.args == ("Unauthorized", "The JWKS could not be read")

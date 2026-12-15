@@ -11,6 +11,30 @@ from urllib.parse import quote
 from authress import rest
 from authress.utils import service_client_token_provider, PackageVersionProvider
 
+class UnsupportedAlgorithmError(Exception):
+  """The token was signed by a key whose algorithm this SDK version does not verify, so the caller must be treated as Unauthorized.
+
+  Upgrading the SDK adds support for newer algorithms published in the Authress JWKS. The args keep the ("Unauthorized", message) shape every other verification failure uses.
+  """
+  def __init__(self, algorithm, keyType):
+    super().__init__("Unauthorized", f"Unsupported algorithm '{algorithm or '(none)'}' for key type '{keyType or '(none)'}'")
+    self.algorithm = algorithm
+
+
+KEY_TYPE_OF_SUPPORTED_ALGORITHM = { 'EdDSA': 'OKP' }
+
+
+def resolve_algorithm(jwk):
+  """The algorithm always comes from the JWK, the token header never selects it. A JWK without an alg uses the Authress default for its key type."""
+  if isinstance(jwk.get('alg'), str) and jwk.get('alg'):
+    return jwk['alg']
+  if jwk.get('kty') == 'OKP' and jwk.get('crv') == 'Ed25519':
+    return 'EdDSA'
+  if jwk.get('kty') == 'RSA':
+    return 'RS512'
+  return None
+
+
 class TokenVerifier(object):
   def __init__(self, http_client=None):
     self.http_client = http_client
@@ -65,8 +89,12 @@ class TokenVerifier(object):
 
     jwk = self.get_public_key(jwkKeyListUrl, kid)
 
+    algorithm = resolve_algorithm(jwk)
+    if KEY_TYPE_OF_SUPPORTED_ALGORITHM.get(algorithm) is None or KEY_TYPE_OF_SUPPORTED_ALGORITHM.get(algorithm) != jwk.get('kty'):
+      raise UnsupportedAlgorithmError(algorithm, jwk.get('kty'))
+
     try:
-      return jwt.decode(authenticationToken, jwt.api_jwk.PyJWK.from_dict(jwk).key, algorithms=['EdDSA'], options = { 'verify_aud': False })
+      return jwt.decode(authenticationToken, jwt.api_jwk.PyJWK.from_dict(jwk, algorithm).key, algorithms=[algorithm], options = { 'verify_aud': False })
     except:
       raise Exception("Unauthorized", "Token is invalid")
 
@@ -94,8 +122,15 @@ class TokenVerifier(object):
     }
     result = self.http_client.request_with_retries('GET', jwkKeyListUrl, headers=headers)
 
-    for index, key in enumerate(json.loads(result.data)['keys']):
-      if key['kid'] == kid:
-          return key
+    try:
+      jwks = json.loads(result.data)
+    except ValueError:
+      raise Exception("Unauthorized", "The JWKS could not be read")
+
+    keys = jwks.get('keys') if isinstance(jwks, dict) else None
+    # Authress adds new key types to the JWKS over time, so only the entry matching the kid is ever interpreted.
+    for key in keys if isinstance(keys, list) else []:
+      if isinstance(key, dict) and isinstance(key.get('kid'), str) and key['kid'] == kid:
+        return key
 
     raise Exception("Unauthorized", "The Service Client Access Key is not valid yet or has been deleted. For new Access Keys just created, key validation is cached and can take up to 5 minutes before new keys can be used.")
