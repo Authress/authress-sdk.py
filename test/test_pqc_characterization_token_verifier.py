@@ -70,6 +70,17 @@ ACCOUNT_TOKEN_OUTCOMES = [
   pytest.param('headerAlgDiffersFromJwkAlg', TOKEN_INVALID, id='[will change in phase 1] headerAlgDiffersFromJwkAlg-rejected-only-because-RS512-is-not-in-the-fixed-allow-list'),
   pytest.param('headerAlgRS256ForRS512Key', TOKEN_INVALID, id='[will change in phase 1] headerAlgRS256ForRS512Key-rejected-only-because-RS256-is-not-in-the-fixed-allow-list'),
   pytest.param('algNoneUnsigned', TOKEN_INVALID, id='algNoneUnsigned-rejected'),
+  pytest.param('validES384', TOKEN_INVALID, id='[will change in phase 1] validES384-rejected-because-only-EdDSA-is-allowed'),
+  pytest.param('validES512', TOKEN_INVALID, id='[will change in phase 1] validES512-rejected-because-only-EdDSA-is-allowed'),
+  pytest.param('validES384WhenJwkHasNoAlg', TOKEN_INVALID, id='[will change in phase 1] validES384WhenJwkHasNoAlg-rejected-because-only-EdDSA-is-allowed'),
+  pytest.param('validES512WhenJwkHasNoAlg', TOKEN_INVALID, id='[will change in phase 1] validES512WhenJwkHasNoAlg-rejected-because-only-EdDSA-is-allowed'),
+  pytest.param('validMlDsa65', TOKEN_INVALID, id='[will change in phase 1] validMlDsa65-rejected-with-generic-invalid-token-instead-of-unsupported-algorithm'),
+  pytest.param('validMlDsa87', TOKEN_INVALID, id='[will change in phase 1] validMlDsa87-rejected-with-generic-invalid-token-instead-of-unsupported-algorithm'),
+  pytest.param('validRS512With1024BitKey', TOKEN_INVALID, id='validRS512With1024BitKey-rejected-because-only-EdDSA-is-allowed'),
+  pytest.param('validRS512With3072BitKey', TOKEN_INVALID, id='[will change in phase 1] validRS512With3072BitKey-rejected-because-only-EdDSA-is-allowed'),
+  pytest.param('validRS512With8192BitKey', TOKEN_INVALID, id='[will change in phase 1] validRS512With8192BitKey-rejected-because-only-EdDSA-is-allowed'),
+  pytest.param('validRS512With8200BitKey', TOKEN_INVALID, id='validRS512With8200BitKey-rejected-because-only-EdDSA-is-allowed'),
+  pytest.param('validRS256With3072BitKey', TOKEN_INVALID, id='[will change in phase 1] validRS256With3072BitKey-rejected-because-only-EdDSA-is-allowed'),
 ]
 
 
