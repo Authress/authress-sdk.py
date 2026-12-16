@@ -32,10 +32,11 @@ class ClientAccessKey(BaseModel):
     """
     key_id: Optional[StrictStr] = Field(default=None, alias="keyId", description="The unique ID of the client.")
     public_key: Optional[constr(strict=True, max_length=256, min_length=0)] = Field(default=None, alias="publicKey", description="Specify a public key on access key creation to bring your own private key. When left blank, Authress will automatically generate a private and public key pair and then return the private key as part of the request. This property holds the public key.")
+    algorithm: Optional[StrictStr] = Field(default=None, alias="algorithm", description="The signing algorithm of the key. When specifying a `publicKey` this is optional, when it is not specified it is determined from the key: Ed25519 keys are EdDSA and RSA keys are RS512. Keys that Authress generates are always EdDSA.")
     generation_date: Optional[datetime] = Field(default=None, alias="generationDate")
     client_secret: Optional[StrictStr] = Field(default=None, alias="clientSecret", description="The unencoded OAuth client secret used with the OAuth endpoints to request a JWT using the `client_credentials` grant type. Pass the clientId and the clientSecret to the documented /tokens endpoint.")
     access_key: Optional[StrictStr] = Field(default=None, alias="accessKey", description="An encoded access key which contains identifying information for client access token creation. For direct use with the Authress SDKs. This private access key must be saved on first creation as it is discarded afterwards. Authress only saves the corresponding public key to verify the private access key.")
-    __properties = ["keyId", "publicKey", "generationDate", "clientSecret", "accessKey"]
+    __properties = ["keyId", "publicKey", "algorithm", "generationDate", "clientSecret", "accessKey"]
 
     @validator('public_key')
     def public_key_validate_regular_expression(cls, value):
@@ -81,6 +82,11 @@ class ClientAccessKey(BaseModel):
         if self.public_key is None and "public_key" in self.__fields_set__:
             _dict['publicKey'] = None
 
+        # set to None if algorithm (nullable) is None
+        # and __fields_set__ contains the field
+        if self.algorithm is None and "algorithm" in self.__fields_set__:
+            _dict['algorithm'] = None
+
         return _dict
 
     @classmethod
@@ -98,6 +104,7 @@ class ClientAccessKey(BaseModel):
             "key_id": obj.get("keyId"),
             "client_id": obj.get("clientId"),
             "public_key": obj.get("publicKey"),
+            "algorithm": obj.get("algorithm"),
             "generation_date": obj.get("generationDate"),
             "client_secret": obj.get("clientSecret"),
             "access_key": obj.get("accessKey")
