@@ -763,18 +763,20 @@ class ServiceClientsApi(object):
             _request_auth=_params.get('_request_auth'))
 
     @validate_arguments
-    def request_access_key(self, client_id : Annotated[constr(strict=True, max_length=64, min_length=1), Field(..., description="The unique identifier of the client.")], **kwargs) -> ClientAccessKey:  # noqa: E501
+    def request_access_key(self, client_id : Annotated[constr(strict=True, max_length=64, min_length=1), Field(..., description="The unique identifier of the client.")], client_access_key : Optional[ClientAccessKey] = None, **kwargs) -> ClientAccessKey:  # noqa: E501
         """Generate service client access key  # noqa: E501
 
         Create a new access key for the client so that a service can authenticate with Authress as that client. Using the client will allow delegation of permission checking of users. (Limited to 5 Active keys per client)  # noqa: E501
         This method makes a synchronous HTTP request by default. To make an
         asynchronous HTTP request, please pass async_req=True
 
-        >>> thread = api.request_access_key(client_id, async_req=True)
+        >>> thread = api.request_access_key(client_id, client_access_key, async_req=True)
         >>> result = thread.get()
 
         :param client_id: The unique identifier of the client. (required)
         :type client_id: str
+        :param client_access_key: Optionally specify the `publicKey` to bring your own key, and the `algorithm` of that key.
+        :type client_access_key: ClientAccessKey
         :param async_req: Whether to execute the request asynchronously.
         :type async_req: bool, optional
         :param _request_timeout: timeout setting for this request. If one
@@ -789,21 +791,23 @@ class ServiceClientsApi(object):
         kwargs['_return_http_data_only'] = True
         if '_preload_content' in kwargs:
             raise ValueError("Error! Please call the request_access_key_with_http_info method with `_preload_content` instead and obtain raw data from ApiResponse.raw_data")
-        return self.request_access_key_with_http_info(client_id, **kwargs)  # noqa: E501
+        return self.request_access_key_with_http_info(client_id, client_access_key, **kwargs)  # noqa: E501
 
     @validate_arguments
-    def request_access_key_with_http_info(self, client_id : Annotated[constr(strict=True, max_length=64, min_length=1), Field(..., description="The unique identifier of the client.")], **kwargs) -> ApiResponse:  # noqa: E501
+    def request_access_key_with_http_info(self, client_id : Annotated[constr(strict=True, max_length=64, min_length=1), Field(..., description="The unique identifier of the client.")], client_access_key : Optional[ClientAccessKey] = None, **kwargs) -> ApiResponse:  # noqa: E501
         """Generate service client access key  # noqa: E501
 
         Create a new access key for the client so that a service can authenticate with Authress as that client. Using the client will allow delegation of permission checking of users. (Limited to 5 Active keys per client)  # noqa: E501
         This method makes a synchronous HTTP request by default. To make an
         asynchronous HTTP request, please pass async_req=True
 
-        >>> thread = api.request_access_key_with_http_info(client_id, async_req=True)
+        >>> thread = api.request_access_key_with_http_info(client_id, client_access_key, async_req=True)
         >>> result = thread.get()
 
         :param client_id: The unique identifier of the client. (required)
         :type client_id: str
+        :param client_access_key: Optionally specify the `publicKey` to bring your own key, and the `algorithm` of that key.
+        :type client_access_key: ClientAccessKey
         :param async_req: Whether to execute the request asynchronously.
         :type async_req: bool, optional
         :param _preload_content: if False, the ApiResponse.data will
@@ -832,7 +836,8 @@ class ServiceClientsApi(object):
         _params = locals()
 
         _all_params = [
-            'client_id'
+            'client_id',
+            'client_access_key'
         ]
         _all_params.extend(
             [
@@ -873,9 +878,20 @@ class ServiceClientsApi(object):
         _files = {}
         # process the body parameter
         _body_params = None
+        if _params['client_access_key'] is not None:
+            _body_params = _params['client_access_key']
+
         # set the HTTP header `Accept`
         _header_params['Accept'] = self.api_client.select_header_accept(
             ['application/links+json'])  # noqa: E501
+
+        # set the HTTP header `Content-Type`
+        if _params['client_access_key'] is not None:
+            _content_types_list = _params.get('_content_type',
+                self.api_client.select_header_content_type(
+                    ['application/json']))
+            if _content_types_list:
+                    _header_params['Content-Type'] = _content_types_list
 
         # authentication setting
         _auth_settings = ['oauth2']  # noqa: E501
