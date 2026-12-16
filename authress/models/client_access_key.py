@@ -77,16 +77,6 @@ class ClientAccessKey(BaseModel):
                             "access_key",
                           },
                           exclude_none=True)
-        # set to None if public_key (nullable) is None
-        # and __fields_set__ contains the field
-        if self.public_key is None and "public_key" in self.__fields_set__:
-            _dict['publicKey'] = None
-
-        # set to None if algorithm (nullable) is None
-        # and __fields_set__ contains the field
-        if self.algorithm is None and "algorithm" in self.__fields_set__:
-            _dict['algorithm'] = None
-
         return _dict
 
     @classmethod
