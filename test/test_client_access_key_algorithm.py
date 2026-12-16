@@ -27,6 +27,17 @@ class TestClientAccessKeyAlgorithm(unittest.TestCase):
         self.assertEqual(key.algorithm, "ML-DSA-44")
         self.assertEqual(ClientAccessKey.from_dict({"algorithm": "ML-DSA-44"}).algorithm, "ML-DSA-44")
 
+    def test_rsa_4096_sized_public_key_is_accepted(self):
+        key = ClientAccessKey(public_key="A" * 736)
+        self.assertEqual(len(key.public_key), 736)
+
+    def test_public_key_at_the_2048_limit_is_accepted(self):
+        self.assertEqual(len(ClientAccessKey(public_key="A" * 2048).public_key), 2048)
+
+    def test_public_key_over_2048_chars_is_rejected(self):
+        with self.assertRaises(ValueError):
+            ClientAccessKey(public_key="A" * 2049)
+
 
 if __name__ == '__main__':
     unittest.main()

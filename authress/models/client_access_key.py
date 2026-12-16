@@ -31,7 +31,7 @@ class ClientAccessKey(BaseModel):
     A client access key configuration. The configuration contains information about the key. On first creation the configuration also contains the raw `clientSecret` and `accessKey` for use with OAuth and the Authress SDKs.  # noqa: E501
     """
     key_id: Optional[StrictStr] = Field(default=None, alias="keyId", description="The unique ID of the client.")
-    public_key: Optional[constr(strict=True, max_length=256, min_length=0)] = Field(default=None, alias="publicKey", description="Specify a public key on access key creation to bring your own private key. When left blank, Authress will automatically generate a private and public key pair and then return the private key as part of the request. This property holds the public key.")
+    public_key: Optional[constr(strict=True, max_length=2048, min_length=0)] = Field(default=None, alias="publicKey", description="Specify a public key on access key creation to bring your own private key. When left blank, Authress will automatically generate a private and public key pair and then return the private key as part of the request. This property holds the public key.")
     algorithm: Optional[StrictStr] = Field(default=None, alias="algorithm", description="The signing algorithm of the key. When specifying a `publicKey` this is optional, when it is not specified it is determined from the key: Ed25519 keys are EdDSA and RSA keys are RS512. Keys that Authress generates are always EdDSA.")
     generation_date: Optional[datetime] = Field(default=None, alias="generationDate")
     client_secret: Optional[StrictStr] = Field(default=None, alias="clientSecret", description="The unencoded OAuth client secret used with the OAuth endpoints to request a JWT using the `client_credentials` grant type. Pass the clientId and the clientSecret to the documented /tokens endpoint.")
@@ -44,8 +44,8 @@ class ClientAccessKey(BaseModel):
         if value is None:
             return value
 
-        if not re.match(r"^[a-zA-Z0-9+/= -]*$", value):
-            raise ValueError(r"must validate the regular expression /^[a-zA-Z0-9+/= -]*$/")
+        if not re.match(r"^[a-zA-Z0-9+/=\n -]*$", value):
+            raise ValueError(r"must validate the regular expression /^[a-zA-Z0-9+/=\n -]*$/")
         return value
 
     class Config:
